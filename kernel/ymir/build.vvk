@@ -9,6 +9,7 @@
 		::libs::oshun::lib,
 		::libs::itzamna::lib,
 		::libs::wohpe::qemu,
+		::libs::freyr::lib,
 	],
 	panic: 'abort',
 }

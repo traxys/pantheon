@@ -4,6 +4,8 @@ mod kernel;
 mod vishvakarma;
 mod utils;
 
+guest_addr = '0xfff10000'
+
 qemu_machine_args = [
 	'-M', 'virt',
 	'-m', '2G',
@@ -16,8 +18,16 @@ gdb_args = ['-iex', 'set print pretty on', '{binary}']
 
 qemu_ymir_args = wohpe_qemu + [kernel::ymir::ymir.output] + qemu_machine_args
 
+qemu_kernel_args = qemu_ymir_args + [
+	'-device',
+		'guest-loader' +
+			',addr=' + guest_addr +
+			',kernel={binary}'
+]
+
 config {
 	bare-metal-runner: wohpe_qemu + ['{binary}'] + qemu_machine_args,
+	kernel-runner: qemu_kernel_args,
 	debugger: ['pt-gdb'] + gdb_args,
 	bare-metal-debugger:
 		['two-cmd.sh'] + 

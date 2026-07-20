@@ -10,6 +10,7 @@ use core::{
     mem::MaybeUninit,
 };
 
+use freyr::ElfFile;
 use oshun::{MachineMode, SpinLock};
 use wohpe_qemu::wohpe;
 
@@ -618,6 +619,20 @@ pub unsafe extern "C" fn ymir_entry(hart_id: usize, phys_dtb: *const u8) -> ! {
     {
         test_main();
     }
+
+    let chosen = device_tree.root.child("chosen").expect("missing 'chosen'");
+    let kernel_entry = chosen.child("module").expect("missing 'chosen/module'");
+    let kernel_reg = kernel_entry.reg().unwrap()[0];
+
+    uart_println!("Kernel\t\t\t: 0x{:x}", kernel_reg.address);
+
+    // SAFTEY: The device tree points to valid memory
+    let kernel_binary = unsafe {
+        core::slice::from_raw_parts(kernel_reg.address as *const u8, kernel_reg.size as usize)
+    };
+    let kernel = ElfFile::new(kernel_binary).expect("Kernel is not a valid ELF file");
+
+    uart_println!("Entrypoint\t\t: 0x{:x}", kernel.header.entrypoint);
 
     STATE.lock().test.as_mut().unwrap().shutdown(0)
 }
