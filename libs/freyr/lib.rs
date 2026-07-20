@@ -141,6 +141,7 @@ pub struct ElfHeader {
     pub entrypoint: u64,
     pub flags: RvFlags,
     pub os_abi: u8,
+    pub kind: ElfType,
 
     pub phoff: u64,
     pub phentsize: u16,
@@ -231,6 +232,19 @@ macro_rules! define_ranged {
         }
     };
 }
+
+define_ranged!(
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum ElfType {
+        None = 0,
+        Rel = 1,
+        Exec = 2,
+        Dyn = 3,
+        Core = 4,
+        Os = 0xfe00..0xff00,
+        Proc = 0xff00..0x10000,
+    }
+);
 
 define_ranged!(
     #[derive(Debug, Clone, Copy)]
@@ -343,6 +357,11 @@ impl<'a> ElfFile<'a> {
         let os_abi = payload_read_u8(file, 0x07);
         wohpe::trace!("OS ABI: {os_abi}");
 
+        let Some(kind) = ElfType::parse(payload_read_u16(file, 0x10) as u32) else {
+            return Err(Error::Invalid);
+        };
+        wohpe::trace!("Type: {kind:?}");
+
         let entrypoint = payload_read_u64(file, 0x18);
         wohpe::trace!("ELF entrypoint: 0x{entrypoint:x}");
 
@@ -382,6 +401,7 @@ impl<'a> ElfFile<'a> {
                 shentsize,
                 shnum,
                 shstrndx,
+                kind,
             },
             content: file,
         })

@@ -10,7 +10,7 @@ use core::{
     mem::MaybeUninit,
 };
 
-use freyr::ElfFile;
+use freyr::{ElfFile, ElfType};
 use oshun::{MachineMode, SpinLock};
 use wohpe_qemu::wohpe;
 
@@ -631,6 +631,13 @@ pub unsafe extern "C" fn ymir_entry(hart_id: usize, phys_dtb: *const u8) -> ! {
         core::slice::from_raw_parts(kernel_reg.address as *const u8, kernel_reg.size as usize)
     };
     let kernel = ElfFile::new(kernel_binary).expect("Kernel is not a valid ELF file");
+
+    if kernel.header.kind != ElfType::Exec {
+        panic!(
+            "Only 'Exec' ELF objects are supported, got {:?}",
+            kernel.header.kind
+        );
+    }
 
     uart_println!("Entrypoint\t\t: 0x{:x}", kernel.header.entrypoint);
 
