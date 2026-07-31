@@ -6,6 +6,8 @@ _SIZE = 33554432;
 SECTIONS {
 	. = _ORIGIN;
 
+	_ymir_code_start = .;
+
 	.text : {
 		*(.text.init);
 		*(.text) *(.text.*);
@@ -24,4 +26,6 @@ SECTIONS {
 	.bss ALIGN(4096) : {
 		*(.sbss .sbss.* .bss .bss.*);
 	}
+
+	_ymir_code_end = .;
 }

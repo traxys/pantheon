@@ -11,6 +11,7 @@ use core::{
 };
 
 use freyr::{ElfFile, ElfType};
+use ogma::DtReg;
 use oshun::{MachineMode, SpinLock};
 use wohpe_qemu::wohpe;
 
@@ -578,6 +579,11 @@ impl wohpe::Logger for YmirLogger {
 
 static LOGGER: YmirLogger = YmirLogger;
 
+unsafe extern "C" {
+    static _ymir_code_start: u8;
+    static _ymir_code_end: u8;
+}
+
 /// # SAFETY
 ///
 /// This must be called with QEMU’s starting arguments
@@ -587,17 +593,21 @@ pub unsafe extern "C" fn ymir_entry(hart_id: usize, phys_dtb: *const u8) -> ! {
     // SAFETY: The directive init memory zone should have been filed by the caller
     let _ = unsafe { wohpe_qemu::init(&LOGGER) };
 
-    let memory = &mut [MaybeUninit::uninit(); 4096 * 8];
+    let memory = &mut [MaybeUninit::uninit(); 4096 * 8 * 2];
 
     let allocator = apis::Allocator::new(memory);
     // If the parsing fails then no logging is possible
     let device_tree = unsafe { ogma::load_dtb(phys_dtb, &allocator).unwrap() };
-    let device_tree = ogma::DeviceTree::load(&device_tree, &allocator).unwrap();
+    let mut device_tree = ogma::DeviceTree::load(&device_tree, &allocator).unwrap();
     let soc = device_tree.root.child("soc").unwrap();
 
     // SAFETY: The device tree comes from QEMU
     let uart = unsafe { uart::Uart::new(soc.child("serial").unwrap()).unwrap() };
     STATE.lock().uart = Some(uart);
+
+    let start = &raw const _ymir_code_start;
+    let end = &raw const _ymir_code_end;
+    let end = unsafe { end.add(end.align_offset(4096)) };
 
     uart_println!("{BANNER}");
     uart_println!(
@@ -605,6 +615,8 @@ pub unsafe extern "C" fn ymir_entry(hart_id: usize, phys_dtb: *const u8) -> ! {
         device_tree.root.model().unwrap_or_default()
     );
     uart_println!("Hart ID\t\t\t: {hart_id}");
+    uart_println!("Ymir Start\t\t: {start:?}");
+    uart_println!("Ymir End\t\t: {end:?}");
 
     let test_dev = unsafe { sifive_test::SifiveTest::new(soc.child("test").unwrap()).unwrap() };
     STATE.lock().test = Some(test_dev);
@@ -640,6 +652,20 @@ pub unsafe extern "C" fn ymir_entry(hart_id: usize, phys_dtb: *const u8) -> ! {
     }
 
     uart_println!("Entrypoint\t\t: 0x{:x}", kernel.header.entrypoint);
+
+    device_tree
+        .reserved
+        .push(DtReg {
+            address: start as u64,
+            size: unsafe { end.offset_from_unsigned(start) as u64 },
+        })
+        .unwrap();
+
+    let new_dtb = device_tree.serialize(&allocator).unwrap();
+    // SAFETY: After the binary there is free RAM
+    unsafe {
+        core::ptr::copy_nonoverlapping(new_dtb.as_ptr(), end as *mut u8, new_dtb.len());
+    }
 
     STATE.lock().test.as_mut().unwrap().shutdown(0)
 }
