@@ -193,7 +193,7 @@ where
         };
 
         let mut deps_up_to_date = true;
-        for dep in target.dependencies().iter() {
+        for dep in target.dependencies(test) {
             let dep_profile = match dep.base.kind {
                 TargetKind::ProcMacro => Profile::Release,
                 _ => match profile {

@@ -598,7 +598,8 @@ impl Interpreter {
 
         fn add_target(targets: &mut HashSet<RcCmp<Target>>, t: RcCmp<Target>, recursive: bool) {
             if recursive {
-                for dep in t.dependencies() {
+                // Don’t take test dependencies as dependencies to test
+                for dep in t.dependencies(false) {
                     if !targets.contains(dep.borrow()) {
                         add_target(targets, RcCmp(dep.clone()), recursive);
                     }

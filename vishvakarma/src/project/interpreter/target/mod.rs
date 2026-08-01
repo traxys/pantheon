@@ -85,6 +85,7 @@ struct BaseTarget {
     language: Language,
     root: PathBuf,
     dependencies: Rc<[Rc<Target>]>,
+    test_dependencies: Rc<[Rc<Target>]>,
     linker_script: Option<PathBuf>,
     panic: Option<Rc<str>>,
     definition: PathBuf,
@@ -197,6 +198,7 @@ fn evaluate_crate(
     let mut name = None;
     let mut language = None;
     let mut dependencies = None;
+    let mut test_dependencies = None;
     let mut root = None;
     let mut linker_script = None;
     let mut panic = None;
@@ -214,6 +216,7 @@ fn evaluate_crate(
             }
             "panic" => panic = Some(interpreter.eval_string(value)?),
             "dependencies" => dependencies = Some(interpreter.eval_array(value)?),
+            "test_dependencies" => test_dependencies = Some(interpreter.eval_array(value)?),
             "linker_script" if matches!(kind, TargetKind::Executable(_)) => {
                 linker_script = Some(PathBuf::from(&*interpreter.eval_string(value)?))
             }
@@ -240,6 +243,7 @@ fn evaluate_crate(
     let name = required!(name)?;
     let root = required!(root)?;
     let dependencies = interpreter.evaluate_dependencies(dependencies)?;
+    let test_dependencies = interpreter.evaluate_dependencies(test_dependencies)?;
 
     let language = if kind == TargetKind::ProcMacro {
         Language::Rust
@@ -263,6 +267,7 @@ fn evaluate_crate(
         name,
         language,
         dependencies,
+        test_dependencies,
         root,
         module: loc.source.path.clone().parent().unwrap().to_owned(),
         linker_script,
@@ -332,6 +337,8 @@ fn evaluate_test(
         root,
         language,
         dependencies: dependencies.into(),
+        // No specific test dependencies
+        test_dependencies: Rc::new([]),
         module: loc.source.path.clone().parent().unwrap().to_owned(),
         module_path,
         linker_script: None,
@@ -458,8 +465,16 @@ impl Target {
         &self.base.name
     }
 
-    pub fn dependencies(&self) -> &[Rc<Self>] {
-        &self.base.dependencies
+    pub fn dependencies(&self, test: bool) -> impl Iterator<Item = &Rc<Self>> {
+        self.base
+            .dependencies
+            .iter()
+            .chain(
+                self.base
+                    .test_dependencies
+                    .iter()
+                    .take(if test { usize::MAX } else { 0 }),
+            )
     }
 
     pub fn field(
