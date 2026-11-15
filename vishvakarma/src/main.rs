@@ -505,6 +505,16 @@ fn main() -> Result<(), ErrWrapper<Error>> {
     let project = project::Project::load(&root, root_path.clone(), build_dir, args.release)
         .map_err(Error::from)?;
 
+    let resolve_subpath = |path: Option<PathBuf>, all: bool| -> Result<Option<PathBuf>, Error> {
+        let path = match (path, all) {
+            (Some(p), _) => &p.canonicalize().map_err(Error::GetCwd)?,
+            (None, false) => &current_dir,
+            (None, true) => &root_path,
+        };
+
+        Ok(Some(path.strip_prefix(&root_path).unwrap().to_owned()))
+    };
+
     match args.command {
         Commands::Run(run) => {
             let path = current_dir;
@@ -532,31 +542,17 @@ fn main() -> Result<(), ErrWrapper<Error>> {
                 .map_err(Into::into);
         }
         Commands::Test(test) => {
-            let path = match test.path {
-                Some(p) => p.canonicalize().map_err(Error::GetCwd)?,
-                None => current_dir,
-            };
-            let sub_dir = Some(path.strip_prefix(&root_path).unwrap().to_owned());
+            let sub_dir = resolve_subpath(test.path, false)?;
             project
                 .test(sub_dir, test.recursive, test.list, test.debug)
                 .map_err(Error::from)?
         }
         Commands::Build(build) => {
-            let path = match (build.path, build.all) {
-                (Some(p), _) => p.canonicalize().map_err(Error::GetCwd)?,
-                (None, false) => current_dir,
-                (None, true) => root_path.clone(),
-            };
-            let sub_dir = Some(path.strip_prefix(&root_path).unwrap().to_owned());
+            let sub_dir = resolve_subpath(build.path, build.all)?;
             project.build(sub_dir, build.all).map_err(Error::from)?
         }
         Commands::Check(check) => {
-            let path = match (check.path, check.all) {
-                (Some(p), _) => p.canonicalize().map_err(Error::GetCwd)?,
-                (None, false) => current_dir,
-                (None, true) => root_path.clone(),
-            };
-            let sub_dir = Some(path.strip_prefix(&root_path).unwrap().to_owned());
+            let sub_dir = resolve_subpath(check.path, check.all)?;
             project
                 .check(sub_dir, check.only_default, check.json)
                 .map_err(Error::from)?
