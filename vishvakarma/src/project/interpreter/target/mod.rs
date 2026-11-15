@@ -395,12 +395,12 @@ impl BaseTarget {
         // If we are here then the makefile saild that we did not have to build, in particular this
         // means that inputs tracked by rustc are ok
 
-        let build_meta = self
-            .build_output(build_root, profile, arch)
-            .metadata()
-            .unwrap();
-
         if let Some(link) = self.linker_script_path(project_root) {
+            let build_meta = self
+                .build_output(build_root, profile, arch)
+                .metadata()
+                .unwrap();
+
             let link_meta = link.metadata().unwrap();
             if link_meta.modified().unwrap() > build_meta.modified().unwrap() {
                 wohpe::trace!("Linker script for {name} is not up to date");
