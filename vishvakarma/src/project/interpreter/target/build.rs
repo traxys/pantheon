@@ -1,6 +1,7 @@
 use std::{
     collections::HashSet,
     ffi::OsString,
+    os::unix::ffi::OsStringExt,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -201,13 +202,38 @@ impl FinalizedTarget {
             Language::Rust
         ));
 
+        let docroot = PathBuf::from(OsString::from_vec(
+            Command::new("rustc")
+                .args(["--print", "sysroot"])
+                .output()
+                .map_err(|err| TargetError::Spawn {
+                    exe: "rustc".into(),
+                    err,
+                })?
+                .stdout
+                .strip_suffix(b"\n")
+                .unwrap()
+                .to_vec(),
+        ))
+        .join("share/doc/rust/html");
+
         let mut rustdoc = self.build_command(project_root, build_root);
+        for std in ["core", "alloc", "std"] {
+            let mut s = OsString::from(std);
+            s.push("=file://");
+            s.push(&docroot);
+
+            rustdoc.arg("--extern-html-root-url");
+            rustdoc.arg(s);
+        }
+
         rustdoc
             .arg("-Zunstable-options")
             .arg("--generate-macro-expansion")
             .arg("--generate-link-to-definition")
             .arg("--show-type-layout")
-            .arg("--document-private-items");
+            .arg("--document-private-items")
+            .arg("--extern-html-root-takes-precedence");
         let out = rustdoc
             .spawn()
             .map_err(|err| TargetError::Spawn {
