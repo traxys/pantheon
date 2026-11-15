@@ -1,12 +1,12 @@
 use std::{cell::RefCell, collections::HashMap, ops::Deref, path::PathBuf, rc::Rc};
 
 use crate::{
-    Binary, Runnable,
     parser::{
         ast::{Arguments, Expression, ItemPath, Module, Statement},
         span::{Location, SpannedValue},
     },
     project::interpreter::{EvalError, Interpreter, Target, TargetArch},
+    Binary, Runnable,
 };
 
 mod interpreter;
@@ -170,6 +170,12 @@ impl<'a> Project<'a> {
     ) -> Result<Self, ProjectError> {
         let build_root = build_root.canonicalize().unwrap();
 
+        let doc_dir = build_root.join("doc");
+        std::fs::create_dir_all(&doc_dir).map_err(|err| ProjectError::CreateBuildDir {
+            path: doc_dir.to_path_buf(),
+            err,
+        })?;
+
         let mut this = Self {
             root,
             build_root,
@@ -242,6 +248,22 @@ impl<'a> Project<'a> {
         );
 
         interpreter.build_module(eval_root, all)?;
+
+        Ok(())
+    }
+
+    pub fn doc(self, module: Option<PathBuf>, all: bool) -> Result<(), ProjectError> {
+        let eval_root = self.root.get_descendent(module);
+
+        let interpreter = Interpreter::new(
+            self.variables,
+            self.config,
+            self.release,
+            self.project_root,
+            self.build_root,
+        );
+
+        interpreter.document_module(eval_root, all)?;
 
         Ok(())
     }

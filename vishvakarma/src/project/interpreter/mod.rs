@@ -565,6 +565,16 @@ impl Interpreter {
         )
     }
 
+    pub fn document_module(mut self, module: &Module, all: bool) -> Result<(), EvalError> {
+        let mut targets = HashSet::new();
+        self.collect_targets(module, &mut targets, |t| {
+            t.directives.contains(&Directive::Default) || all
+        })?;
+        targets.extend(self.evaluated_targets.drain());
+
+        target::scheduling::document_list(targets.iter(), &self.project_root, &self.build_root)
+    }
+
     pub fn check_module(
         mut self,
         module: &Module,

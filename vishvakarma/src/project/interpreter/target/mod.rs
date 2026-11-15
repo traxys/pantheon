@@ -53,6 +53,7 @@ enum Profile {
     Release,
     Debug,
     Check,
+    Doc,
 }
 
 impl std::fmt::Display for Profile {
@@ -61,6 +62,7 @@ impl std::fmt::Display for Profile {
             Profile::Release => write!(f, "release"),
             Profile::Debug => write!(f, "debug"),
             Profile::Check => write!(f, "check"),
+            Profile::Doc => write!(f, "doc"),
         }
     }
 }
@@ -412,13 +414,18 @@ impl BaseTarget {
     }
 
     fn build_dir(&self, root: &Path, profile: Profile, arch: TargetArch) -> PathBuf {
-        root.join(match profile {
-            Profile::Release => "release",
-            Profile::Debug => "debug",
-            Profile::Check => "clippy",
-        })
-        .join(arch.as_str())
-        .join(&self.module)
+        if let Profile::Doc = profile {
+            root.join("doc")
+        } else {
+            root.join(match profile {
+                Profile::Release => "release",
+                Profile::Debug => "debug",
+                Profile::Check => "clippy",
+                Profile::Doc => "doc",
+            })
+            .join(arch.as_str())
+            .join(&self.module)
+        }
     }
 
     fn build_output(&self, root: &Path, profile: Profile, arch: TargetArch) -> PathBuf {

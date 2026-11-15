@@ -44,11 +44,13 @@ impl FinalizedTarget {
 
         let mut compiler = match self.realization.profile {
             Profile::Check => std::process::Command::new("clippy-driver"),
+            Profile::Doc => std::process::Command::new("rustdoc"),
             _ => std::process::Command::new("rustc"),
         };
 
         let emit = match self.realization.profile {
             Profile::Check => "metadata",
+            Profile::Doc => "html-static-files,html-non-static-files,dep-info",
             _ => "dep-info,link",
         };
 
@@ -64,13 +66,16 @@ impl FinalizedTarget {
             .arg(&module_build_dir)
             .arg("--crate-type")
             .arg(crate_type)
-            .arg("-g")
             .arg("--remap-path-prefix")
             .arg({
                 let mut s = OsString::from(project_root);
                 s.push("=");
                 s
             });
+
+        if self.realization.profile != Profile::Doc {
+            compiler.arg("-g");
+        }
 
         if let Some(panic) = &self.realization.target.base.panic {
             compiler.arg("-C").arg(format!("panic={panic}"));
@@ -160,7 +165,10 @@ impl FinalizedTarget {
     pub fn build(&self, project_root: &Path, build_root: &Path) -> Result<(), TargetError> {
         eprintln!("Building {}", self.realization.name());
 
-        assert_ne!(self.realization.profile, Profile::Check);
+        assert!(!matches!(
+            self.realization.profile,
+            Profile::Check | Profile::Doc
+        ));
 
         assert!(matches!(
             self.realization.target.base.language,
@@ -172,6 +180,38 @@ impl FinalizedTarget {
             .spawn()
             .map_err(|err| TargetError::Spawn {
                 exe: rustc.get_program().to_string_lossy().to_string(),
+                err,
+            })?
+            .wait()
+            .map_err(TargetError::Wait)?;
+        if !out.success() {
+            return Err(TargetError::BuildFailure);
+        }
+
+        Ok(())
+    }
+
+    pub fn document(&self, project_root: &Path, build_root: &Path) -> Result<(), TargetError> {
+        eprintln!("Building {}", self.realization.name());
+
+        assert_eq!(self.realization.profile, Profile::Doc);
+
+        assert!(matches!(
+            self.realization.target.base.language,
+            Language::Rust
+        ));
+
+        let mut rustdoc = self.build_command(project_root, build_root);
+        rustdoc
+            .arg("-Zunstable-options")
+            .arg("--generate-macro-expansion")
+            .arg("--generate-link-to-definition")
+            .arg("--show-type-layout")
+            .arg("--document-private-items");
+        let out = rustdoc
+            .spawn()
+            .map_err(|err| TargetError::Spawn {
+                exe: rustdoc.get_program().to_string_lossy().to_string(),
                 err,
             })?
             .wait()
@@ -220,7 +260,10 @@ impl FinalizedTarget {
     }
 
     pub fn test(&self, project_root: &Path, build_root: &Path) -> Result<PathBuf, TargetError> {
-        assert_ne!(self.realization.profile, Profile::Check);
+        assert!(!matches!(
+            self.realization.profile,
+            Profile::Check | Profile::Doc
+        ));
 
         let mut rustc = self.build_command(project_root, build_root);
         let test_path = match self.realization.target.base.kind {

@@ -38,6 +38,7 @@ enum Commands {
     Run(Run),
     Test(Test),
     Build(Build),
+    Doc(Doc),
     Check(Check),
     Project(Project),
 }
@@ -88,6 +89,13 @@ struct Test {
 
 #[derive(Sheshat)]
 struct Build {
+    #[sheshat(short, long)]
+    all: bool,
+    path: Option<PathBuf>,
+}
+
+#[derive(Sheshat)]
+struct Doc {
     #[sheshat(short, long)]
     all: bool,
     path: Option<PathBuf>,
@@ -550,6 +558,10 @@ fn main() -> Result<(), ErrWrapper<Error>> {
         Commands::Build(build) => {
             let sub_dir = resolve_subpath(build.path, build.all)?;
             project.build(sub_dir, build.all).map_err(Error::from)?
+        }
+        Commands::Doc(doc) => {
+            let sub_dir = resolve_subpath(doc.path, doc.all)?;
+            project.doc(sub_dir, doc.all).map_err(Error::from)?
         }
         Commands::Check(check) => {
             let sub_dir = resolve_subpath(check.path, check.all)?;

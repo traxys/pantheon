@@ -197,7 +197,7 @@ where
             let dep_profile = match dep.base.kind {
                 TargetKind::ProcMacro => Profile::Release,
                 _ => match profile {
-                    Profile::Check => Profile::Debug,
+                    Profile::Check | Profile::Doc => Profile::Debug,
                     _ => profile,
                 },
             };
@@ -339,6 +339,44 @@ where
 
         target
             .build(project_root, build_root)
+            .map_err(|err| EvalError::Target {
+                name: target.realization.name(),
+                err,
+            })?;
+    }
+
+    Ok(())
+}
+
+pub fn document_list<'a, I>(
+    targets: I,
+    project_root: &Path,
+    build_root: &Path,
+) -> Result<(), EvalError>
+where
+    I: Iterator<Item = &'a RcCmp<Target>>,
+{
+    let profile = Profile::Doc;
+
+    let sorted = build_target_list(
+        targets.map(|v| TargetRequest::new(v, profile)),
+        project_root,
+        build_root,
+    )?;
+
+    for target in sorted {
+        wohpe::trace!(
+            "Building {}, {:?}",
+            target.realization.name(),
+            target.status
+        );
+
+        if target.status.up_to_date {
+            continue;
+        }
+
+        target
+            .document(project_root, build_root)
             .map_err(|err| EvalError::Target {
                 name: target.realization.name(),
                 err,
