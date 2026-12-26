@@ -228,12 +228,13 @@ impl Source {
         };
 
         let lines = std::iter::once(0)
-            .chain(
-                data.as_bytes()
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, &c)| if c == b'\n' { Some(i + 1) } else { None }),
-            )
+            .chain(data.as_bytes().iter().enumerate().filter_map(|(i, &c)| {
+                if c == b'\n' {
+                    Some(i + 1)
+                } else {
+                    None
+                }
+            }))
             .chain(std::iter::once(data.len()))
             .collect();
 
