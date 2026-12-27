@@ -1,5 +1,5 @@
 use core::{
-    alloc::Layout,
+    alloc::{Allocator as _, Layout},
     ops::{Deref, DerefMut},
     ptr::NonNull,
 };
@@ -67,19 +67,17 @@ impl<'a, T: 'a> Vec<'a, T> {
         }
 
         if self.cap == 0 {
-            let data = self.a.alloc(
-                Layout::from_size_align(
-                    core::mem::size_of::<T>() * cap,
-                    core::mem::align_of::<T>(),
-                )
-                .unwrap(),
-            );
+            self.data = self
+                .a
+                .allocate(
+                    Layout::from_size_align(
+                        core::mem::size_of::<T>() * cap,
+                        core::mem::align_of::<T>(),
+                    )
+                    .unwrap(),
+                )?
+                .cast();
 
-            if data.is_null() {
-                return Err(ApisError::OutOfMemory);
-            }
-
-            self.data = NonNull::new(data as *mut _).unwrap();
             self.cap = cap;
         } else if self.cap < cap {
             let new_cap = if self.cap * 2 < cap {
@@ -89,8 +87,8 @@ impl<'a, T: 'a> Vec<'a, T> {
             };
 
             let new_data = unsafe {
-                self.a.realloc(
-                    self.data.as_ptr() as *mut _,
+                self.a.grow(
+                    self.data.cast(),
                     Layout::from_size_align(
                         core::mem::size_of::<T>() * self.cap,
                         core::mem::align_of::<T>(),
@@ -101,14 +99,10 @@ impl<'a, T: 'a> Vec<'a, T> {
                         core::mem::align_of::<T>(),
                     )
                     .unwrap(),
-                )
+                )?
             };
 
-            if new_data.is_null() {
-                return Err(ApisError::OutOfMemory);
-            }
-
-            self.data = NonNull::new(new_data as *mut _).unwrap();
+            self.data = new_data.cast();
             self.cap = new_cap
         }
 
@@ -161,8 +155,8 @@ impl<'a, T: 'a> Drop for Vec<'a, T> {
 
         if self.cap != 0 {
             unsafe {
-                self.a.dealloc(
-                    self.data.as_ptr() as *mut _,
+                self.a.deallocate(
+                    self.data.cast(),
                     Layout::from_size_align(
                         core::mem::size_of::<T>() * self.cap,
                         core::mem::align_of::<T>(),

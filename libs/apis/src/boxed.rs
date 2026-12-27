@@ -1,4 +1,5 @@
 use core::{
+    alloc::AllocError,
     fmt::Debug,
     ops::{Deref, DerefMut},
 };
@@ -43,7 +44,7 @@ impl<'a, T: ?Sized> Box<'a, T> {
 
 impl<'a, T> Box<'a, T> {
     /// Create a [Box] from a value
-    pub fn new(v: T, a: &'a Allocator<'a>) -> Option<Self> {
+    pub fn new(v: T, a: &'a Allocator<'a>) -> Result<Self, AllocError> {
         a.alloc_val(v).map(Self)
     }
 }

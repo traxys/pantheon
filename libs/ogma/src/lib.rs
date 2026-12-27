@@ -11,10 +11,12 @@ const FDT_PROP: u32 = 0x00000003;
 const FDT_NOP: u32 = 0x00000004;
 const FDT_END: u32 = 0x00000009;
 
+use core::alloc::Allocator as _;
+
 use apis::{
-    Allocator,
     boxed::Box,
     collections::{ApisError, Vec},
+    Allocator,
 };
 
 /// Error when parsing a device tree
@@ -515,18 +517,16 @@ pub unsafe fn load_dtb<'a>(
     wohpe::debug!("Total size is {total_size} bytes");
 
     // Use an u32 to ensure that we have sufficient alignement
-    let dtb = a.alloc(
-        core::alloc::Layout::from_size_align(total_size as usize, 4).expect("Invalid layout"),
-    );
-
-    if dtb.is_null() {
-        return Err(ApisError::OutOfMemory.into());
-    }
+    let dtb = a
+        .allocate(
+            core::alloc::Layout::from_size_align(total_size as usize, 4).expect("Invalid layout"),
+        )
+        .map_err(|_| ApisError::OutOfMemory)?;
 
     // SAFETY: The pointer was allocated from the same allocator
     let mut dtb = unsafe {
         Box::from_raw(core::ptr::slice_from_raw_parts_mut(
-            dtb,
+            dtb.as_ptr().cast(),
             total_size as usize,
         ))
     };
