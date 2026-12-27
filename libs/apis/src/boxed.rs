@@ -57,10 +57,12 @@ impl<'a, T: ?Sized> Drop for Box<'a, T> {
 
 #[cfg(test)]
 mod test {
+    use itzamna::macro_attr;
+
     use crate::mem_test;
     use crate::{boxed::Box, Allocator};
 
-    #[macro_rules_attribute::apply(mem_test)]
+    #[macro_attr(mem_test)]
     fn drop_box(a: &mut Allocator) {
         struct OnDrop<F: FnMut()>(F);
 

@@ -3,4 +3,7 @@
 	root: 'src/lib.rs',
 	language: 'rust',
 	dependencies: [],
+	test_dependencies: [
+		::libs::itzamna::lib
+	],
 }

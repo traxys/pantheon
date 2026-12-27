@@ -184,12 +184,14 @@ macro_rules! vec {
 
 #[cfg(test)]
 mod test {
+    use itzamna::macro_attr;
+
     use super::ApisError;
     use crate::{mem_test, Allocator};
 
     use super::Vec;
 
-    #[macro_rules_attribute::apply(mem_test)]
+    #[macro_attr(mem_test)]
     fn push(a: &mut Allocator) {
         let mut v = Vec::new(a);
         v.push(42).unwrap();
@@ -199,21 +201,21 @@ mod test {
         assert_eq!(&*v, &[42, 43, 44, 45]);
     }
 
-    #[macro_rules_attribute::apply(mem_test)]
+    #[macro_attr(mem_test)]
     fn extend_from_slice(a: &mut Allocator) {
         let mut v = Vec::new(a);
         v.extend_from_slice_copy(&[4; 10]).unwrap();
         assert_eq!(&*v, &[4; 10]);
     }
 
-    #[macro_rules_attribute::apply(mem_test)]
+    #[macro_attr(mem_test)]
     fn push_first_too_large(a: &mut Allocator) {
         let mut v = Vec::new(a);
 
         assert!(matches!(v.push([0u8; 130]), Err(ApisError::OutOfMemory)));
     }
 
-    #[macro_rules_attribute::apply(mem_test)]
+    #[macro_attr(mem_test)]
     fn push_second_too_large(a: &mut Allocator) {
         let mut v = Vec::new(a);
 
@@ -222,7 +224,7 @@ mod test {
         assert!(matches!(v.push([0u8; 100]), Err(ApisError::OutOfMemory)));
     }
 
-    #[macro_rules_attribute::apply(mem_test)]
+    #[macro_attr(mem_test)]
     fn drop_vec(a: &mut Allocator) {
         struct OnDrop<F: FnMut()>(F);
 

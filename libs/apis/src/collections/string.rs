@@ -99,9 +99,11 @@ impl_eq! {
 
 #[cfg(test)]
 mod test {
+    use itzamna::macro_attr;
+
     use crate::{mem_test, Allocator};
 
-    #[macro_rules_attribute::apply(mem_test)]
+    #[macro_attr(mem_test)]
     fn fmt(a: &mut Allocator) {
         assert_eq!(crate::format!(in a, "{}{}", "abc", 1).unwrap(), "abc1");
     }
